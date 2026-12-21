@@ -86,7 +86,7 @@ def confirm_action(message: str, default_no: bool = True) -> bool:
 
 MUSICBRAINZ_BASE_URL = "https://musicbrainz.org/ws/2"
 LASTFM_BASE_URL = "http://ws.audioscrobbler.com/2.0/"
-LASTFM_API_KEY = "ed2d56a3422332f5d2aa42cd23531127"
+LASTFM_API_KEY = ""
 API_CACHE_FILE = os.path.expanduser('~/music_api_cache.json')
 API_REQUEST_DELAY = 1.0
 
