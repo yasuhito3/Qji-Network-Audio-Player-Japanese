@@ -191,12 +191,22 @@ LOOPBACK_OUT=hw:1,0,0      # ffmpegが読み取る側
 - `vosk` + `sounddevice` — 音声認識（オプション、失敗しても他機能に影響なし）
 
 ### Last.fm（オプション・ムード検出強化）
-`~/.config/qji_lastfm.json` を作成:
-```json
-{"api_key": "あなたのAPIキー"}
+ライブラリー構築のとき、Last.fm のAPIキーがあると、ムード判定の精度が上がります。
+
+1. https://www.last.fm/api/account/create でAPIキー（32桁の英数字）を取得します。
+2. 次のコマンドで、自分のパソコンだけに保存します。
+
+```bash
+mkdir -p ~/.config
+echo '{"api_key": "ここにAPIキー"}' > ~/.config/qji_lastfm.json
+chmod 600 ~/.config/qji_lastfm.json
 ```
-取得: https://www.last.fm/api/account/create
-未設定でもライブラリー構築は動作します（ムード検出の精度が下がるだけです）。
+
+`~/qji/config_examples/qji_lastfm.json.example` に、書き方の見本があります。
+
+未設定でもライブラリー構築は動作します（ムード判定の精度が下がるだけです）。キーの形式が正しくないときは、案内が表示されて Last.fm なしで続行します。
+
+> ⚠️ **APIキーを、プログラムの中や GitHub に書かないでください。** キーは `~/.config/qji_lastfm.json` だけに保存します。もし公開してしまったときは、https://www.last.fm/api/account/create で新しいAPIアカウントを作って新しいキーに入れ替え、古いキーは使わないでください（https://www.last.fm/api/accounts に古いアカウントを削除する操作があれば、それで削除してください）。
 
 ---
 

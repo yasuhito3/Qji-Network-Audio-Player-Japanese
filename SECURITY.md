@@ -52,12 +52,17 @@ sudo visudo -f /etc/sudoers.d/qji
   本リポジトリのコードには一切含まれていません。
 - Last.fm APIキーも同様に `~/.config/qji_lastfm.json` にローカル保存します。
   未設定でも動作しますが、その場合はムード検出の精度が下がります。
+  **APIキーをソースコードに直接書いたり、GitHub等に公開しないでください。**
+  公開してしまった場合は、https://www.last.fm/api/account/create で新しいAPIアカウントを
+  作って新しいキーに入れ替え、古いキーは使わないでください
+  （https://www.last.fm/api/accounts に古いアカウントを削除する操作があれば、それで削除してください）。
 
 ### 外部ネットワークアクセス
 - ラジオストリーミング再生時、YouTube Music / SoundCloud / Qobuz の
   API・CDNサーバーへ直接通信します。
 - ライブラリー構築時、Last.fm / MusicBrainz の公開APIへ通信します
-  （APIキー未設定時はローカルタグ情報のみで動作し、通信は発生しません）。
+  （Last.fm APIキー未設定時、Last.fm への通信は行いません。MusicBrainz への
+  問い合わせは、`--no-api` を指定しない限り行われます）。
 - BubbleUPnP Serverは公式サイトから直接 `.deb` パッケージをダウンロードします。
 
 ### 自己責任での利用

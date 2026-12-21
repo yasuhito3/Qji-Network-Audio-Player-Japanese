@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 実行時の出力・個人データ（公開しない）
+*.log
+music_mood_db.json
+music_api_cache.json
+*.db
+
+# 個人設定・認証情報（APIキーやトークンは絶対に公開しない）
+.config/qji_*.json
+qji_lastfm.json
+**/qji_lastfm.json
+qji_*_favorites.json
+qji_*_playlists.json
+qji_*_auth.json
+!*.example
+
+# OS・エディタ
+.DS_Store
+*.swp
+.vscode/
+.idea/

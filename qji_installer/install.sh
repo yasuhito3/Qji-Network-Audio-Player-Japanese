@@ -316,6 +316,12 @@ PYEOF
     ok "music_library_analyzer.py（最小版を生成）"
 fi
 
+# Last.fm APIキー設定の見本を配置（インストーラーは実際のキーを作成・変更しません）
+if [ -f "$INSTALLER_DIR/config_examples/qji_lastfm.json.example" ]; then
+    mkdir -p "$QJI_DIR/config_examples"
+    cp "$INSTALLER_DIR/config_examples/qji_lastfm.json.example" "$QJI_DIR/config_examples/"
+fi
+
 if [ -f "$INSTALLER_DIR/scripts/setup_network_ports.sh" ]; then
     cp "$INSTALLER_DIR/scripts/setup_network_ports.sh" "$QJI_DIR/scripts/"
     chmod +x "$QJI_DIR/scripts/setup_network_ports.sh"
