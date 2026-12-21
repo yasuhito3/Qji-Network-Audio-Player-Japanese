@@ -22,11 +22,19 @@ import signal
 
 warnings.filterwarnings('ignore')
 
+# ログは ~/qji/music_analysis.log に出力（英語版に準拠）。~/qji が無ければ作成する
+_LOG_DIR = os.path.expanduser('~/qji')
+try:
+    os.makedirs(_LOG_DIR, exist_ok=True)
+    _LOG_PATH = os.path.join(_LOG_DIR, 'music_analysis.log')
+except OSError:
+    _LOG_PATH = os.path.expanduser('~/music_analysis.log')
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('music_analysis.log'),
+        logging.FileHandler(_LOG_PATH),
         logging.StreamHandler()
     ]
 )
@@ -38,13 +46,16 @@ MUSIC_DIRS = [
     os.path.expanduser('~/AudioFiles'),
     os.path.expanduser('~/SoundFiles'),
     '/media',
+    f'/run/media/{os.getenv("USER") or os.getenv("LOGNAME") or ""}',
     '/mnt',  # SoundgenicなどSMBマウント全般もこの配下にあれば自動的に対象になる
+    f'/run/user/{os.getuid()}/gvfs',
 ]
 
 # ネットワークマウント（SMB/CIFS等）でos.walk中に接続が瞬断した場合、
 # OSError/TimeoutErrorが発生してもスキャン全体を止めずに次のディレクトリへ進む
 NETWORK_WALK_ERROR_HANDLER = lambda err: logger.warning(f"⚠️ ディレクトリ走査エラー（スキップして続行）: {err}")
-SUPPORTED_EXTENSIONS = ('.wav', '.flac', '.wma', '.aiff', '.mp3', '.m4a', '.aac', '.ogg')
+SUPPORTED_EXTENSIONS = ('.wav', '.flac', '.wma', '.aiff', '.aif', '.mp3', '.m4a', '.aac', '.ogg',
+                        '.dsf', '.dff', '.ape', '.opus')
 
 # MUSIC_ANALYZER_DB_FILE環境変数、または--db-file引数で上書き可能。
 # これにより、テスト実行が誤って本番の音源データベースに触れることを防げる。
@@ -86,7 +97,69 @@ def confirm_action(message: str, default_no: bool = True) -> bool:
 
 MUSICBRAINZ_BASE_URL = "https://musicbrainz.org/ws/2"
 LASTFM_BASE_URL = "http://ws.audioscrobbler.com/2.0/"
-LASTFM_API_KEY = ""
+
+# ── Last.fm APIキー ─────────────────────────────────────────
+# キーはソースコードに直接書かず、~/.config/qji_lastfm.json から読み込む。
+#   例: {"api_key": "あなたのAPIキー"}
+#   取得: https://www.last.fm/api/account/create
+# 優先順位: --lastfm-key 引数 > ~/.config/qji_lastfm.json
+# ※ このファイルにキーを直接書き込んでGitHubへ公開しないこと。
+LASTFM_CONFIG_PATH = os.path.expanduser('~/.config/qji_lastfm.json')
+_LASTFM_KEY_PATTERN = re.compile(r'^[0-9a-fA-F]{32}$')   # Last.fm APIキーは32桁の16進数
+
+
+def _is_valid_lastfm_key(key: str) -> bool:
+    """Last.fm APIキーの形式（32桁の16進数）かどうか。入力ミス・テンプレートの書き換え忘れの検出用"""
+    return bool(key) and bool(_LASTFM_KEY_PATTERN.match(key.strip()))
+
+
+def _lastfm_key_guide(reason: str = ""):
+    """キー未設定・不正時の案内を表示"""
+    if reason:
+        print(f"\n  ⚠️ {reason}")
+    print(f"""
+  ── Last.fm APIキーが設定されていません ────────────────────
+  APIキーを設定すると、ムード判定の精度が向上します。
+
+  取得方法:
+    1. https://www.last.fm/api/account/create を開く
+    2. 登録してAPIキー（32桁の英数字）を取得する
+    3. 次のコマンドで保存する:
+         mkdir -p ~/.config
+         echo '{{"api_key": "ここにAPIキー"}}' > ~/.config/qji_lastfm.json
+         chmod 600 ~/.config/qji_lastfm.json
+
+  ※ キーが無くてもライブラリ構築は可能です（ムード判定の精度が下がるだけです）
+  ※ キーはこの設定ファイルにのみ保存し、ソースコードやGitHubには書かないでください
+  ─────────────────────────────────────────────────────────
+""")
+
+
+def _load_lastfm_key(verbose: bool = False) -> str:
+    """~/.config/qji_lastfm.json からAPIキーを読み込む。無効・未設定なら空文字を返す"""
+    try:
+        with open(LASTFM_CONFIG_PATH, 'r', encoding='utf-8') as f:
+            key = str(json.load(f).get('api_key', '')).strip()
+    except FileNotFoundError:
+        if verbose:
+            _lastfm_key_guide()
+        return ''
+    except Exception as e:
+        if verbose:
+            _lastfm_key_guide(f"{LASTFM_CONFIG_PATH} を読み込めませんでした: {e}")
+        return ''
+
+    if not _is_valid_lastfm_key(key):
+        if verbose:
+            _lastfm_key_guide(
+                f"{LASTFM_CONFIG_PATH} のAPIキーが正しい形式ではありません"
+                f"（32桁の英数字である必要があります。テンプレートの書き換え忘れや入力ミスの可能性があります）"
+            )
+        return ''
+    return key
+
+
+LASTFM_API_KEY = _load_lastfm_key()
 API_CACHE_FILE = os.path.expanduser('~/music_api_cache.json')
 API_REQUEST_DELAY = 1.0
 
@@ -1221,11 +1294,26 @@ def build_music_database_improved(custom_dirs=None, force_rescan=False, use_apis
     # API初期化
     api_cache = APICache()
     mb_api = MusicBrainzAPI(api_cache) if use_apis else None
-    lastfm_api = LastFmAPI(lastfm_key or LASTFM_API_KEY, api_cache) if use_apis else None
-    
+
+    # APIキーの決定: --lastfm-key 引数 > 設定ファイル
+    effective_key = ''
+    if use_apis:
+        if lastfm_key:
+            if _is_valid_lastfm_key(lastfm_key):
+                effective_key = lastfm_key.strip()
+            else:
+                _lastfm_key_guide("--lastfm-key で指定されたAPIキーが正しい形式ではありません（32桁の英数字）")
+        else:
+            effective_key = _load_lastfm_key(verbose=True)
+
+    lastfm_api = LastFmAPI(effective_key, api_cache) if use_apis else None
+
     if use_apis:
         logger.info("✓ MusicBrainz API: 有効")
-        logger.info("✓ Last.fm API: 有効（ムード検出強化）")
+        if effective_key:
+            logger.info("✓ Last.fm API: 有効（ムード検出強化）")
+        else:
+            logger.warning("⚠️ Last.fm API: 無効（キー未設定のため、ムード判定の精度が下がります）")
     
     # ディレクトリ検索
     music_directories = custom_dirs if custom_dirs else find_music_directories()
